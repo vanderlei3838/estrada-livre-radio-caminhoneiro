@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="description" content="Estrada Livre — Rádio Caminhoneiro. Comunicação aberta para caminhoneiros: canais por rodovia, push-to-talk, alertas da estrada, pontos de apoio e SOS. Código aberto MIT.">
 <title>Estrada Livre — Rádio Caminhoneiro</title>
-<link rel="manifest" href="manifest.webmanifest?v=7">
+<link rel="manifest" href="manifest.webmanifest?v=8">
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
@@ -92,6 +92,22 @@ a{color:var(--amber);font-weight:700}
 #btnDownload.installed{background:linear-gradient(145deg,#25e6c8,#0fbfa5);color:#03251f}
 #installHelp{display:none;margin-top:12px;background:#0d1730;border:2px solid var(--amber);border-radius:16px;padding:14px;font-size:15px;line-height:1.55}
 #installHelp.show{display:block}
+
+/* patrocinador em destaque */
+.sponsor{position:relative;border:3px solid #ffb020;border-radius:20px;overflow:hidden;background:linear-gradient(180deg,#2a2105,#131e33);margin:12px 0 16px;box-shadow:0 16px 40px rgba(255,176,32,.28)}
+.sponsor img.hero{display:block;width:100%;height:190px;object-fit:cover}
+.sponsor .body{padding:15px}
+.sponsor .ribbon{position:absolute;top:12px;left:12px;background:linear-gradient(145deg,#ffd36b,#ff8a00);color:#201300;font-weight:1000;font-size:13px;padding:9px 13px;border-radius:999px;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.sponsor .seal{position:absolute;top:12px;right:12px;background:#201300;color:#ffd36b;border:2px solid #ffb020;font-weight:1000;font-size:13px;padding:8px 12px;border-radius:999px}
+.sponsor h3{font-size:23px;margin:0 0 4px;line-height:1.15}
+.sponsor .where{color:#ffd36b;font-weight:900;font-size:15px}
+.sponsor .serv{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}
+.sponsor .serv span{background:#0d1730;border:1px solid #6b520f;color:#f4f7ff;border-radius:999px;padding:7px 10px;font-size:13px;font-weight:800}
+.sponsor .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sponsor .acts .btn{text-align:center;text-decoration:none;padding:16px 8px;font-size:16px}
+.sponsor .acts .whats{background:linear-gradient(145deg,#35e07a,#12b76a);color:#04240f}
+.sponsor .note{color:var(--mut);font-size:12.5px;margin-top:10px;line-height:1.4}
+@media(max-width:420px){.sponsor .acts{grid-template-columns:1fr}.sponsor img.hero{height:165px}}
 code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radius:7px;color:#ffd36b}
 </style>
 </head>
@@ -172,6 +188,21 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <a class="btn ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/borracharia+perto+de+mim">🛞 Borracharia perto</a>
 </div>
 <p class="mut" id="geoTxt" style="margin-top:10px"></p>
+<div class="sponsor" id="sponsorExemplo">
+<img class="hero" src="assets/patrocinador-exemplo.jpg" alt="Posto de estrada com caminhão abastecendo ao entardecer">
+<div class="ribbon">⭐ PATROCINADOR — EXEMPLO</div>
+<div class="seal">🏆 Destaque</div>
+<div class="body">
+<h3>⛽ Posto Exemplo da Estrada</h3>
+<div class="where">📍 Rod. SP-255 • km 255 • Avaré/SP</div>
+<div class="serv"><span>⛽ Diesel</span><span>🍽️ Restaurante</span><span>🛞 Borracharia</span><span>🛏️ Pernoite</span><span>🚿 Banho</span></div>
+<div class="acts">
+<a class="btn" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&amp;destination=Rodovia%20SP-255%20km%20255%20Avar%C3%A9%20SP">🗺️ Traçar rota</a>
+<button class="btn whats" id="sponsorWhatsExemplo" type="button">💬 WhatsApp</button>
+</div>
+<p class="note">Assim fica o anúncio: o patrocinador aparece <b>primeiro</b>, acima dos pontos comuns. No anúncio de verdade entram o nome, a foto e o WhatsApp do negócio.</p>
+</div>
+</div>
 <div id="pointList" style="margin-top:8px"></div>
 </div>
 <div class="card">
@@ -506,6 +537,7 @@ function renderPoints(){
   <div class="row" style="margin-top:9px"><a class="btn small ghost" style="text-decoration:none" target="_blank" rel="noopener" href="https://www.google.com/maps/search/${encodeURIComponent(p.nome+" "+p.local)}">🗺️ Abrir no mapa</a></div>
  </div>`).join("");
 }
+$("sponsorWhatsExemplo").onclick=()=>toast("Exemplo — aqui entra o WhatsApp do patrocinador 💬");
 $("addPoint").onclick=()=>{
  const nome=$("ptNome").value.trim();if(!nome){toast("Coloca o nome do ponto");return}
  points.unshift({nome:nome,tipo:$("ptTipo").value,local:$("ptLocal").value.trim(),obs:$("ptObs").value.trim(),ex:false});
@@ -629,7 +661,7 @@ async function baixarApp(){
 }
 $("btnDownload").onclick=baixarApp;
 $("btnInstall").onclick=baixarApp;
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=7").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=8").catch(()=>{});
 
 
 /* ===== servidor de tempo real (Supabase Realtime, plano gratuito) =====
@@ -751,7 +783,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=7"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=8"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
