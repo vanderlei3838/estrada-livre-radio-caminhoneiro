@@ -1,4 +1,4 @@
-const CACHE = "estrada-livre-v2-servidor";
+const CACHE = "estrada-livre-v3-alertas";
 const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/apple-touch-icon.png", "assets/favicon-32.png"];
@@ -17,4 +17,31 @@ self.addEventListener("fetch", e => {
       return r;
     }).catch(() => caches.match(e.request).then(m => m || caches.match("index.html")))
   );
+});
+
+/* Web Push: aviso com app fechado (som é o padrão do celular + vibração;
+   a buzina/beep toca quando o app está aberto ou em segundo plano) */
+self.addEventListener("push", e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { corpo: e.data ? e.data.text() : "" }; }
+  const tipo = d.tipo || "alerta";
+  const title = d.titulo || d.title || "🚛 Estrada Livre";
+  e.waitUntil(self.registration.showNotification(title, {
+    body: d.corpo || d.body || "Novidade na estrada. Abre o Estrada Livre!",
+    icon: "assets/icon-512.png",
+    badge: "assets/icon-192.png",
+    tag: "estrada-" + tipo,
+    renotify: true,
+    requireInteraction: tipo === "sos",
+    vibrate: tipo === "sos" ? [500,150,500,150,800] : [350,120,350],
+    data: { url: d.url || "./?v=3" }
+  }));
+});
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || "./?v=3";
+  e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
+    for (const c of list) if ("focus" in c) return c.focus();
+    return clients.openWindow(url);
+  }));
 });
