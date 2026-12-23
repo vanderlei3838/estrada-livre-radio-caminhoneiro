@@ -1,4 +1,4 @@
-const CACHE = "estrada-livre-v1";
+const CACHE = "estrada-livre-v2-servidor";
 const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/apple-touch-icon.png", "assets/favicon-32.png"];
