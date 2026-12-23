@@ -666,7 +666,7 @@ async function baixarApp(){
 }
 $("btnDownload").onclick=baixarApp;
 $("btnInstall").onclick=baixarApp;
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=9").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=10").catch(()=>{});
 
 
 /* ===== servidor de tempo real (Supabase Realtime, plano gratuito) =====
@@ -775,8 +775,8 @@ function audioCtx(){const C=beep.c||(beep.c=new(window.AudioContext||window.webk
 function radioBeep(t0){try{const C=audioCtx(),o=C.createOscillator(),g=C.createGain();o.type="sine";o.frequency.value=1320;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.015);g.gain.exponentialRampToValueAtTime(.001,t0+.16);o.connect(g).connect(C.destination);o.start(t0);o.stop(t0+.18)}catch(e){}}
 function truckHorn(t0,dur,vol){try{const C=audioCtx(),g=C.createGain(),f=C.createBiquadFilter();f.type="lowpass";f.frequency.value=1400;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||.34,t0+.04);g.gain.setValueAtTime(vol||.34,t0+dur-.07);g.gain.linearRampToValueAtTime(0,t0+dur);f.connect(g).connect(C.destination);
  [370,466].forEach(fr=>{const o=C.createOscillator();o.type="sawtooth";o.frequency.value=fr;o.connect(f);o.start(t0);o.stop(t0+dur+.02)});}catch(e){}}
-/* ===== som walkie-talkie v9: chirp de rádio + chiado + bip final ===== */
-const WALKIE={chega:"assets/walkie-talkie.mp3",aperta:"assets/walkie-aperta.mp3",solta:"assets/walkie-solta.mp3"};
+/* ===== som radinho v10: squelch abre + bip roger + squelch fecha ===== */
+const WALKIE={chega:"assets/radinho-chega-v10.mp3",aperta:"assets/radinho-aperta-v10.mp3",solta:"assets/radinho-solta-v10.mp3"};
 let audioUnlocked=false;
 function unlockAudio(){if(audioUnlocked)return;audioUnlocked=true;try{audioCtx()}catch(e){}Object.values(WALKIE).forEach(src=>{try{const a=new Audio(src);a.volume=0;a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}catch(e){}})}
 addEventListener("pointerdown",unlockAudio,{once:false});
@@ -803,7 +803,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=9"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=10"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
@@ -853,7 +853,7 @@ document.querySelectorAll('input[name="notifyPref"]').forEach(r=>{
   setNotifyStatus("Preferência salva: "+({sos:"só SOS",alertas:"SOS + alertas da estrada",mensagens:"SOS + alertas + mensagens do canal",tudo:"tudo, inclui áudios"})[notifyPref]+".");};
 });
 $("btnNotify").onclick=activateNotifications;
-$("btnTestSound").onclick=()=>{unlockAudio();playWalkie("chega");if(navigator.vibrate)navigator.vibrate([160,80,160]);toast("📻 Esse é o som walkie-talkie: chirp + chiado + bip");showLocalNotification("📻 Teste walkie-talkie — Estrada Livre","Chirp de rádio + chiado + bip final. Ouviu aí?","mensagem")};
+$("btnTestSound").onclick=()=>{unlockAudio();playWalkie("chega");if(navigator.vibrate)navigator.vibrate([160,80,160]);toast("📻 Esse é o som do radinho: chiado + bip + chiado");showLocalNotification("📻 Teste radinho — Estrada Livre","Chiado do squelch + bip roger + chiado fechando. Ouviu aí?","mensagem")};
 $("autoPlayAudio").checked=store.get("autoPlayAudio",true);
 $("autoPlayAudio").onchange=e=>{store.set("autoPlayAudio",e.target.checked);toast(e.target.checked?"🎙️ Áudio toca sozinho depois do bip":"🔇 Áudio só no botão de ouvir")};
 $("btnOuvirAudio").onclick=()=>{const b=$("btnOuvirAudio");b.style.display="none";if(pendingAudioSrc){const a=new Audio(pendingAudioSrc);a.volume=1;a.play().catch(()=>{});pendingAudioSrc=null}};
