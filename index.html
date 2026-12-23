@@ -274,9 +274,11 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 </div>
 <button class="btn" id="btnNotify" style="width:100%;margin-top:10px">🔔 Ativar alertas</button>
 <div class="row" style="margin-top:10px">
-<button class="btn teal" id="btnTestSound" style="flex:1">🔊 Testar som do alerta</button>
+<button class="btn teal" id="btnTestSound" style="flex:1">📻 Testar som walkie-talkie</button>
 <button class="btn red" id="btnTestSos" style="flex:1">🆘 Testar som do SOS</button>
 </div>
+<label class="field" style="margin-top:10px"><input type="checkbox" id="autoPlayAudio" checked> 🎙️ Ouvir o áudio sozinho depois do bip de rádio (app aberto ou em segundo plano)</label>
+<p class="mut">Pra ouvir as conversas igual walkie-talkie, escolhe <b>🔊 Tudo (inclui áudios do rádio)</b> aqui em cima e toca em 🔔 Ativar alertas.</p>
 <button class="btn ghost small" id="btnNotifyOff" style="margin-top:10px">🔕 Desativar neste celular</button>
 <p class="mut" id="notifyStatus" style="margin-top:10px">Alertas ainda não ativados neste celular.</p>
 </div>
@@ -335,6 +337,7 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <button data-v="sos" class="sosBtn"><span class="ic">🆘</span>SOS</button>
 <button data-v="perfil"><span class="ic">🧑‍✈️</span>Perfil</button>
 </div></nav>
+<button id="btnOuvirAudio" style="display:none;position:fixed;left:16px;right:16px;bottom:96px;z-index:99;padding:20px;border:0;border-radius:20px;background:linear-gradient(135deg,#ffd36b,#ff9d00);color:#201300;font-size:21px;font-weight:1000;box-shadow:0 16px 40px rgba(0,0,0,.5)">▶️ OUVIR ÁUDIO DO RÁDIO</button>
 <div class="toast" id="toast"></div>
 <script>
 "use strict";
@@ -459,7 +462,9 @@ let rec=null,chunks=[],recStart=0,recStream=null;
 const ptt=$("ptt");
 async function pttStart(e){
  e.preventDefault();if(rec)return;
+ unlockAudio();playWalkie("aperta");
  try{
+  await new Promise(r=>setTimeout(r,180));
   recStream=await navigator.mediaDevices.getUserMedia({audio:true});
   chunks=[];try{rec=new MediaRecorder(recStream,{audioBitsPerSecond:24000})}catch(e){rec=new MediaRecorder(recStream)}
   rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
@@ -468,11 +473,11 @@ async function pttStart(e){
    const blob=new Blob(chunks,{type:rec.mimeType||"audio/webm"});
    const rd=new FileReader();
    rd.onload=()=>{postMsg("🎙️ Áudio de "+dur+"s",rd.result);toast("Áudio mandado no canal 🎙️")};
-   rd.readAsDataURL(blob);
+   rd.readAsDataURL(blob);playWalkie("solta");
    recStream.getTracks().forEach(t=>t.stop());rec=null;
    ptt.classList.remove("rec");ptt.innerHTML="🎙️<br>SEGURA<br>E FALA";$("pttStatus").textContent="Pronto pra transmitir";
   };
-  rec.start();recStart=Date.now();beep(1200,.12);setTimeout(()=>{if(rec&&rec.state!=="inactive"){toast("🎙️ 30 segundos — enviando");rec.stop()}},30000);
+  rec.start();recStart=Date.now();setTimeout(()=>{if(rec&&rec.state!=="inactive"){toast("🎙️ 30 segundos — enviando");rec.stop()}},30000);
   ptt.classList.add("rec");ptt.innerHTML="🔴<br>GRAVANDO…<br>SOLTA PRA ENVIAR";
   $("pttStatus").innerHTML='Transmitindo <span class="wave" style="display:inline-flex;vertical-align:middle">'+Array.from({length:9},(_,i)=>`<i style="height:${10+((i*7)%16)}px;animation-delay:${i*.07}s"></i>`).join("")+"</span>";
  }catch(err){
@@ -480,7 +485,7 @@ async function pttStart(e){
   toast("🎙️ Libera o microfone pra transmitir");
  }
 }
-function pttEnd(e){e.preventDefault();if(rec&&rec.state!=="inactive"){beep(700,.1);rec.stop()}}
+function pttEnd(e){e.preventDefault();if(rec&&rec.state!=="inactive"){rec.stop()}}
 ptt.addEventListener("pointerdown",pttStart);
 ptt.addEventListener("pointerup",pttEnd);
 ptt.addEventListener("pointerleave",pttEnd);
@@ -661,7 +666,7 @@ async function baixarApp(){
 }
 $("btnDownload").onclick=baixarApp;
 $("btnInstall").onclick=baixarApp;
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=8").catch(()=>{});
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=9").catch(()=>{});
 
 
 /* ===== servidor de tempo real (Supabase Realtime, plano gratuito) =====
@@ -715,7 +720,8 @@ function connectServer(){
    msgs[c].push({id:p.id,who:String(p.who||"Caminhoneiro").slice(0,40),body:String(p.body||"").slice(0,500),ts:p.ts||Date.now(),me:false,audio:(typeof p.audio==="string"&&p.audio.startsWith("data:audio"))?p.audio:null});
    if(msgs[c].length>120)msgs[c]=msgs[c].slice(-120);
    saveMsgs();
-   if(c===canal){renderMsgs()}else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase()); notifyIncoming(c==="socorro"||String(p.body||"").startsWith("🆘")?"sos":(p.audio?"audio":"mensagem"),c==="socorro"?"🆘 Pedido de ajuda — Estrada Livre":"📻 "+(p.who||"Caminhoneiro")+" no canal "+c.toUpperCase(),String(p.body||"Nova mensagem no rádio").slice(0,180));
+   if(c===canal){renderMsgs()}else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase()); const _avisou=notifyIncoming(c==="socorro"||String(p.body||"").startsWith("🆘")?"sos":(p.audio?"audio":"mensagem"),c==="socorro"?"🆘 Pedido de ajuda — Estrada Livre":"📻 "+(p.who||"Caminhoneiro")+" no canal "+c.toUpperCase(),String(p.body||"Nova mensagem no rádio").slice(0,180));
+   if(p.audio&&_avisou)playIncomingAudio(p.audio,p.who);
    if(c==="socorro")toast("🆘 Pedido de ajuda no canal Socorro!")
   }
   if(evName==="msg-delete"){
@@ -769,28 +775,43 @@ function audioCtx(){const C=beep.c||(beep.c=new(window.AudioContext||window.webk
 function radioBeep(t0){try{const C=audioCtx(),o=C.createOscillator(),g=C.createGain();o.type="sine";o.frequency.value=1320;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.015);g.gain.exponentialRampToValueAtTime(.001,t0+.16);o.connect(g).connect(C.destination);o.start(t0);o.stop(t0+.18)}catch(e){}}
 function truckHorn(t0,dur,vol){try{const C=audioCtx(),g=C.createGain(),f=C.createBiquadFilter();f.type="lowpass";f.frequency.value=1400;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||.34,t0+.04);g.gain.setValueAtTime(vol||.34,t0+dur-.07);g.gain.linearRampToValueAtTime(0,t0+dur);f.connect(g).connect(C.destination);
  [370,466].forEach(fr=>{const o=C.createOscillator();o.type="sawtooth";o.frequency.value=fr;o.connect(f);o.start(t0);o.stop(t0+dur+.02)});}catch(e){}}
+/* ===== som walkie-talkie v9: chirp de rádio + chiado + bip final ===== */
+const WALKIE={chega:"assets/walkie-talkie.mp3",aperta:"assets/walkie-aperta.mp3",solta:"assets/walkie-solta.mp3"};
+let audioUnlocked=false;
+function unlockAudio(){if(audioUnlocked)return;audioUnlocked=true;try{audioCtx()}catch(e){}Object.values(WALKIE).forEach(src=>{try{const a=new Audio(src);a.volume=0;a.play().then(()=>{a.pause();a.currentTime=0}).catch(()=>{})}catch(e){}})}
+addEventListener("pointerdown",unlockAudio,{once:false});
+function playWalkie(kind){try{const a=new Audio(WALKIE[kind]||WALKIE.chega);a.volume=1;const pr=a.play();if(pr)pr.catch(()=>{try{const C=audioCtx(),t=C.currentTime+.02;radioBeep(t);radioBeep(t+.22)}catch(e){}});return a}catch(e){return null}}
+let pendingAudioSrc=null;
+function playIncomingAudio(src,who){
+ if(!src||!store.get("autoPlayAudio",true))return;
+ setTimeout(()=>{try{const a=new Audio(src);a.volume=1;const pr=a.play();
+  if(pr)pr.then(()=>{toast("🎙️ Ouvindo "+(who||"caminhoneiro")+" no rádio")}).catch(()=>{
+   pendingAudioSrc=src;const b=$("btnOuvirAudio");b.textContent="▶️ OUVIR ÁUDIO DE "+String(who||"CAMINHONEIRO").toUpperCase();b.style.display="block";});
+ }catch(e){pendingAudioSrc=src;$("btnOuvirAudio").style.display="block"}},700);
+}
 function playAlertSound(tipo){
  try{const C=audioCtx(),t=C.currentTime+.02;
- if(tipo==="sos"){radioBeep(t);truckHorn(t+.2,.55,.42);truckHorn(t+.9,.55,.42);truckHorn(t+1.6,.85,.46);radioBeep(t+2.55);
+ if(tipo==="sos"){playWalkie("chega");radioBeep(t+.65);truckHorn(t+.2,.55,.42);truckHorn(t+.9,.55,.42);truckHorn(t+1.6,.85,.46);radioBeep(t+2.55);
   if(navigator.vibrate)navigator.vibrate([500,150,500,150,800]);}
- else if(tipo==="alerta"){radioBeep(t);truckHorn(t+.2,.5,.36);radioBeep(t+.82);
+ else if(tipo==="alerta"){playWalkie("chega");setTimeout(()=>{try{truckHorn(audioCtx().currentTime+.02,.5,.36)}catch(e){}},650);
   if(navigator.vibrate)navigator.vibrate([350,120,350]);}
- else{radioBeep(t);if(tipo==="audio")radioBeep(t+.22);
-  if(navigator.vibrate)navigator.vibrate(120);}
+ else{playWalkie("chega");
+  if(navigator.vibrate)navigator.vibrate(tipo==="audio"?[160,80,160]:120);}
  }catch(e){}
 }
 async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=8"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=9"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
 function notifyIncoming(tipo,titulo,corpo){
- if(!prefAllows(tipo))return;
+ if(!prefAllows(tipo))return false;
  playAlertSound(tipo);
  if(document.hidden||tipo==="sos"||tipo==="alerta")showLocalNotification(titulo,corpo,tipo);
+ return true;
 }
 function urlB64ToUint8(b64){const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));const a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a}
 function setNotifyStatus(t){const el=$("notifyStatus");if(el)el.textContent=t}
@@ -810,7 +831,7 @@ async function activateNotifications(){
  if(!("Notification" in window)){setNotifyStatus("Este navegador não mostra notificações.");return}
  const perm=await Notification.requestPermission();
  if(perm!=="granted"){setNotifyStatus("Permissão negada. Libera em Ajustes do site → Notificações → Permitir.");return}
- playAlertSound("alerta");
+ unlockAudio();playWalkie("chega");
  if(!("serviceWorker" in navigator)||!("PushManager" in window)){
   setNotifyStatus("✅ Avisos locais ligados. Este aparelho não aceita Web Push (iPhone: instala na tela inicial e abre pelo ícone).");return}
  try{
@@ -832,7 +853,10 @@ document.querySelectorAll('input[name="notifyPref"]').forEach(r=>{
   setNotifyStatus("Preferência salva: "+({sos:"só SOS",alertas:"SOS + alertas da estrada",mensagens:"SOS + alertas + mensagens do canal",tudo:"tudo, inclui áudios"})[notifyPref]+".");};
 });
 $("btnNotify").onclick=activateNotifications;
-$("btnTestSound").onclick=()=>{playAlertSound("alerta");toast("🔊 Buzina + beep de rádio — esse é o som do alerta");showLocalNotification("⚠️ Teste de alerta — Estrada Livre","Buzina de caminhão + beep de rádio. Ouviu aí?","alerta")};
+$("btnTestSound").onclick=()=>{unlockAudio();playWalkie("chega");if(navigator.vibrate)navigator.vibrate([160,80,160]);toast("📻 Esse é o som walkie-talkie: chirp + chiado + bip");showLocalNotification("📻 Teste walkie-talkie — Estrada Livre","Chirp de rádio + chiado + bip final. Ouviu aí?","mensagem")};
+$("autoPlayAudio").checked=store.get("autoPlayAudio",true);
+$("autoPlayAudio").onchange=e=>{store.set("autoPlayAudio",e.target.checked);toast(e.target.checked?"🎙️ Áudio toca sozinho depois do bip":"🔇 Áudio só no botão de ouvir")};
+$("btnOuvirAudio").onclick=()=>{const b=$("btnOuvirAudio");b.style.display="none";if(pendingAudioSrc){const a=new Audio(pendingAudioSrc);a.volume=1;a.play().catch(()=>{});pendingAudioSrc=null}};
 $("btnTestSos").onclick=()=>{playAlertSound("sos");toast("🆘 Som do SOS: três buzinas fortes");showLocalNotification("🆘 Teste de SOS — Estrada Livre","Três buzinas fortes + vibração. Esse é o som do SOS.","sos")};
 $("btnNotifyOff").onclick=async()=>{
  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
