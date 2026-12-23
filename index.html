@@ -54,7 +54,7 @@ label{font-size:12.5px;color:var(--mut);font-weight:700;display:block;margin:0 0
 .msg .body{margin-top:3px;line-height:1.4;font-size:14.5px;word-break:break-word}
 .msg audio{width:230px;max-width:100%;margin-top:6px;height:36px}
 .msg{position:relative}
-.delBtn{float:right;margin-left:8px;border:1px solid #7a1220;background:#3a0d14;color:#ff8b96;border-radius:9px;padding:4px 8px;font-size:13px;cursor:pointer}
+.delBtn{display:block;width:100%;margin-top:8px;border:2px solid #ff4757;background:#5a0f1a;color:#fff;border-radius:12px;padding:12px;font-size:16px;font-weight:900;cursor:pointer}
 .delBtn:active{transform:scale(.95)}
 .wave{display:flex;gap:3px;align-items:center;height:26px;margin-top:5px}
 .wave i{width:4px;border-radius:3px;background:var(--teal);animation:wv .7s infinite alternate}
@@ -235,7 +235,7 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 
 <div class="card">
 <h2>🗑️ Apagar mensagens</h2>
-<p class="mut">Nas suas mensagens e áudios tem a lixeira 🗑️ — ou segura o dedo em cima da mensagem — pra apagar aqui e no celular da turma que estiver online no canal. Quem estiver offline pode continuar com a cópia salva no aparelho dele.</p>
+<p class="mut">Em TODA mensagem e áudio tem o botão grande 🗑️ Apagar embaixo. A sua apaga pra turma online; a dos outros apaga só no seu celular. Quem estiver offline pode continuar com a cópia salva no aparelho dele.</p>
 <div class="row" style="margin-top:10px">
 <button class="btn red" id="btnClearChan" style="flex:1">🗑️ Limpar histórico deste canal</button>
 <button class="btn ghost" id="btnClearAll" style="flex:1">Limpar todos os canais</button>
@@ -345,17 +345,19 @@ function renderChans(){
 }
 function renderMsgs(){
  const list=msgs[canal]||[];
- $("msgs").innerHTML=list.length?list.map(m=>`<div class="msg ${m.me?"me":""}" data-mid="${esc(m.id||"")}">${m.me&&m.id?`<button class="delBtn" data-del="${esc(m.id)}" title="Apagar esta mensagem/áudio" aria-label="Apagar">🗑️</button>`:""}<span class="who">${esc(m.who)}</span><span class="when">${hora(m.ts)}</span><div class="body">${esc(m.body||"")}</div>${m.audio?`<audio controls src="${m.audio}"></audio>`:""}</div>`).join(""):`<p class="mut">Nenhuma mensagem neste canal ainda. Manda o primeiro QAP! 📻</p>`;
+ list.forEach(m=>{if(!m.id)m.id=uid()});
+ $("msgs").innerHTML=list.length?list.map((m,i)=>`<div class="msg ${m.me?"me":""}" data-mid="${esc(m.id)}"><span class="who">${esc(m.who)}</span><span class="when">${hora(m.ts)}</span><div class="body">${esc(m.body||"")}</div>${m.audio?`<audio controls src="${m.audio}"></audio>`:""}<button class="delBtn" data-del="${i}">🗑️ Apagar</button></div>`).join(""):`<p class="mut">Nenhuma mensagem neste canal ainda. Manda o primeiro QAP! 📻</p>`;
  $("msgs").scrollTop=$("msgs").scrollHeight;
- document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();deleteMyMsg(canal,b.dataset.del)});
- document.querySelectorAll(".msg.me[data-mid]").forEach(el=>{
-  let t=null;
-  const start=()=>{t=setTimeout(()=>deleteMyMsg(canal,el.dataset.mid),650)};
-  const stop=()=>clearTimeout(t);
-  el.addEventListener("touchstart",start,{passive:true});el.addEventListener("touchend",stop);el.addEventListener("touchmove",stop);
-  el.addEventListener("mousedown",start);el.addEventListener("mouseup",stop);el.addEventListener("mouseleave",stop);
-  el.addEventListener("contextmenu",e=>{e.preventDefault();deleteMyMsg(canal,el.dataset.mid)});
- });
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();deleteAnyMsg(canal,+b.dataset.del)});
+}
+function deleteAnyMsg(c,idx){
+ const list=msgs[c]||[];const m=list[idx];if(!m)return;
+ const mine=!!m.me;
+ if(!confirm(mine?"Apagar esta sua mensagem/áudio pra todo mundo online no canal?":"Apagar esta mensagem só no seu celular?"))return;
+ msgs[c]=list.filter((x,i)=>i!==idx);saveMsgs();
+ if(mine&&m.id)broadcast(c,"msg-delete",{id:m.id,who:myName()});
+ if(c===canal)renderMsgs();
+ toast("🗑️ Apagado");
 }
 function deleteMyMsg(c,id){
  if(!id)return;
@@ -703,7 +705,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=4"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=5"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
