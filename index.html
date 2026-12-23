@@ -174,6 +174,13 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 </div>
 <button class="btn" id="addPoint" style="width:100%">Salvar ponto</button>
 </div>
+<div class="card" id="anuncieCard" style="border:2px solid #22c55e">
+<h2>💰 Anuncie aqui / Seja ponto de apoio patrocinado</h2>
+<p class="mut">Tem <b>posto, borracharia, restaurante, oficina ou pernoite</b> na estrada? Seu negócio aparece <b>em destaque no mapa e nos pontos de apoio</b> do Estrada Livre, direto no celular do caminhoneiro que está passando pela sua rodovia.</p>
+<p class="mut">✅ Nome e tipo do negócio em destaque &nbsp; ✅ Cidade/rodovia e rota no mapa &nbsp; ✅ Caminhoneiro acha você na hora que precisa parar</p>
+<a class="btn" style="display:block;text-decoration:none;text-align:center;background:#22c55e;color:#06240f;font-size:1.05rem;padding:16px" target="_blank" rel="noopener" href="https://wa.me/5514991079747?text=Quero%20anunciar%20meu%20neg%C3%B3cio%20no%20Estrada%20Livre">💬 Quero anunciar — WhatsApp (14) 99107-9747</a>
+<p class="mut" style="margin-top:9px">Chama no WhatsApp que a gente conversa e combina do seu jeito. Sem compromisso.</p>
+</div>
 </section>
 
 <!-- SOS -->
@@ -705,7 +712,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=5"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=6"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
