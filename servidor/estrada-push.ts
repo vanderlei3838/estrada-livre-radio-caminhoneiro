@@ -34,7 +34,7 @@ Deno.serve(async (req) => {
       headers: { apikey: key, Authorization: `Bearer ${key}` },
     });
     const subs = await r.json();
-    const payload = JSON.stringify({ tipo, titulo: String(titulo || "🚛 Estrada Livre").slice(0, 90), corpo: String(corpo || "").slice(0, 220), url: "./?v=3" });
+    const payload = JSON.stringify({ tipo, titulo: String(titulo || "🚛 Estrada Livre").slice(0, 90), corpo: String(corpo || "").slice(0, 220), url: "./?v=9" });
     let enviados = 0, mortos = 0;
     await Promise.all((Array.isArray(subs) ? subs : [])
       .filter((s: any) => s.endpoint !== exclude_endpoint && aceita(s.preferencia, tipo))
