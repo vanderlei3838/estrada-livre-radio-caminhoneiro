@@ -53,6 +53,9 @@ label{font-size:12.5px;color:var(--mut);font-weight:700;display:block;margin:0 0
 .msg .when{font-size:10.5px;color:var(--mut);float:right;margin-left:10px}
 .msg .body{margin-top:3px;line-height:1.4;font-size:14.5px;word-break:break-word}
 .msg audio{width:230px;max-width:100%;margin-top:6px;height:36px}
+.msg{position:relative}
+.delBtn{float:right;margin-left:8px;border:1px solid #7a1220;background:#3a0d14;color:#ff8b96;border-radius:9px;padding:4px 8px;font-size:13px;cursor:pointer}
+.delBtn:active{transform:scale(.95)}
 .wave{display:flex;gap:3px;align-items:center;height:26px;margin-top:5px}
 .wave i{width:4px;border-radius:3px;background:var(--teal);animation:wv .7s infinite alternate}
 @keyframes wv{from{transform:scaleY(.35)}to{transform:scaleY(1)}}
@@ -231,6 +234,16 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 </div>
 
 <div class="card">
+<h2>🗑️ Apagar mensagens</h2>
+<p class="mut">Nas suas mensagens e áudios tem a lixeira 🗑️ — ou segura o dedo em cima da mensagem — pra apagar aqui e no celular da turma que estiver online no canal. Quem estiver offline pode continuar com a cópia salva no aparelho dele.</p>
+<div class="row" style="margin-top:10px">
+<button class="btn red" id="btnClearChan" style="flex:1">🗑️ Limpar histórico deste canal</button>
+<button class="btn ghost" id="btnClearAll" style="flex:1">Limpar todos os canais</button>
+</div>
+<p class="mut" id="clearStatus" style="margin-top:10px"></p>
+</div>
+
+<div class="card">
 <h2>🛣️ Diário de viagem</h2>
 <div class="kpi">
 <div><b id="kpiKm">0</b><span>km registrados</span></div>
@@ -332,8 +345,37 @@ function renderChans(){
 }
 function renderMsgs(){
  const list=msgs[canal]||[];
- $("msgs").innerHTML=list.length?list.map(m=>`<div class="msg ${m.me?"me":""}"><span class="who">${esc(m.who)}</span><span class="when">${hora(m.ts)}</span><div class="body">${esc(m.body||"")}</div>${m.audio?`<audio controls src="${m.audio}"></audio>`:""}</div>`).join(""):`<p class="mut">Nenhuma mensagem neste canal ainda. Manda o primeiro QAP! 📻</p>`;
+ $("msgs").innerHTML=list.length?list.map(m=>`<div class="msg ${m.me?"me":""}" data-mid="${esc(m.id||"")}">${m.me&&m.id?`<button class="delBtn" data-del="${esc(m.id)}" title="Apagar esta mensagem/áudio" aria-label="Apagar">🗑️</button>`:""}<span class="who">${esc(m.who)}</span><span class="when">${hora(m.ts)}</span><div class="body">${esc(m.body||"")}</div>${m.audio?`<audio controls src="${m.audio}"></audio>`:""}</div>`).join(""):`<p class="mut">Nenhuma mensagem neste canal ainda. Manda o primeiro QAP! 📻</p>`;
  $("msgs").scrollTop=$("msgs").scrollHeight;
+ document.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{e.stopPropagation();deleteMyMsg(canal,b.dataset.del)});
+ document.querySelectorAll(".msg.me[data-mid]").forEach(el=>{
+  let t=null;
+  const start=()=>{t=setTimeout(()=>deleteMyMsg(canal,el.dataset.mid),650)};
+  const stop=()=>clearTimeout(t);
+  el.addEventListener("touchstart",start,{passive:true});el.addEventListener("touchend",stop);el.addEventListener("touchmove",stop);
+  el.addEventListener("mousedown",start);el.addEventListener("mouseup",stop);el.addEventListener("mouseleave",stop);
+  el.addEventListener("contextmenu",e=>{e.preventDefault();deleteMyMsg(canal,el.dataset.mid)});
+ });
+}
+function deleteMyMsg(c,id){
+ if(!id)return;
+ const list=msgs[c]||[];const m=list.find(x=>x.id===id);
+ if(!m||!m.me)return;
+ if(!confirm(m.audio?"Apagar este áudio seu? Ele some aqui e no celular da turma online no canal.":"Apagar esta mensagem sua? Ela some aqui e no celular da turma online no canal."))return;
+ msgs[c]=list.filter(x=>x.id!==id);saveMsgs();
+ broadcast(c,"msg-delete",{id:id,who:myName()});
+ if(c===canal)renderMsgs();
+ toast("🗑️ Apagado");
+}
+function clearHistory(all){
+ const nome=all?"de TODOS os canais":"deste canal ("+canal.toUpperCase()+")";
+ if(!confirm("Limpar o histórico "+nome+" neste celular? As suas mensagens apagadas também somem pra turma online. As dos outros só somem aqui."))return;
+ const chans=all?Object.keys(msgs):[canal];
+ let mine=0;
+ chans.forEach(c=>{(msgs[c]||[]).forEach(m=>{if(m.me&&m.id){broadcast(c,"msg-delete",{id:m.id,who:myName()});mine++}});msgs[c]=[]});
+ saveMsgs();renderMsgs();
+ const el=$("clearStatus");if(el)el.textContent="Histórico limpo ✅ ("+mine+" mensagem(ns) sua(s) apagada(s) pra turma online)";
+ toast("🗑️ Histórico limpo");
 }
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 function saveMsgs(){try{store.set("msgs",msgs)}catch(e){for(const k in msgs)msgs[k]=msgs[k].filter(m=>!m.audio);try{store.set("msgs",msgs)}catch(e2){}}}
@@ -349,6 +391,8 @@ function postMsg(body,audio){
 }
 $("sendTxt").onclick=()=>{const v=$("txtMsg").value.trim();if(!v)return;$("txtMsg").value="";postMsg(v);beep(980,.09)};
 $("txtMsg").addEventListener("keydown",e=>{if(e.key==="Enter")$("sendTxt").click()});
+$("btnClearChan").onclick=()=>clearHistory(false);
+$("btnClearAll").onclick=()=>clearHistory(true);
 
 /* mensagens rápidas — código Q em português claro */
 const QUICK=[
@@ -594,6 +638,9 @@ function connectServer(){
    if(c===canal){renderMsgs()}else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase()); notifyIncoming(c==="socorro"||String(p.body||"").startsWith("🆘")?"sos":(p.audio?"audio":"mensagem"),c==="socorro"?"🆘 Pedido de ajuda — Estrada Livre":"📻 "+(p.who||"Caminhoneiro")+" no canal "+c.toUpperCase(),String(p.body||"Nova mensagem no rádio").slice(0,180));
    if(c==="socorro")toast("🆘 Pedido de ajuda no canal Socorro!")
   }
+  if(evName==="msg-delete"){
+   if(p.id&&msgs[c]){const antes=msgs[c].length;msgs[c]=msgs[c].filter(x=>x.id!==p.id);if(msgs[c].length!==antes){saveMsgs();if(c===canal)renderMsgs()}}
+  }
   if(evName==="alerta"){
    if(p.id&&alerts.some(x=>x.id===p.id))return;
    alerts.unshift({id:p.id,tipo:String(p.tipo||"⚠️ Alerta").slice(0,40),rod:String(p.rod||"").slice(0,30),km:String(p.km||"").slice(0,60),sent:String(p.sent||"").slice(0,40),det:String(p.det||"").slice(0,200),who:String(p.who||"Caminhoneiro").slice(0,40),ts:p.ts||Date.now(),conf:1,mine:false,done:false});
@@ -656,7 +703,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=3"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=4"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
