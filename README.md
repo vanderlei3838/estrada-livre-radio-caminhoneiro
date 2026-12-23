@@ -50,13 +50,14 @@ Arquivos: `index.html` (app inteiro), `manifest.webmanifest`, `sw.js` (offline) 
 
 Feito por **Vanderlei Apps** (Avaré/SP) para a turma da estrada. Boa viagem! 🛣️
 
-## 🔔 Alertas e som walkie-talkie (v9)
+## 🔔 Alertas e som de radinho walkie-talkie (v10)
 
 - Botão **🔔 Ativar alertas** na aba Perfil, com preferência: **só SOS**,
   **SOS + alertas da estrada**, **SOS + alertas + mensagens do canal** ou
   **tudo** (inclui áudios).
-- Som **walkie-talkie** de verdade (`assets/walkie-talkie.mp3`: chirp de
-  rádio + chiado curto + bip final) ao chegar mensagem/áudio/alerta,
+- Som de **radinho walkie-talkie** de verdade (`assets/radinho-chega-v10.mp3`:
+  squelch abrindo + bip roger agudo + squelch fechando; apertar =
+  squelch + bip curto, soltar = roger beep duplo igual PX) ao chegar mensagem/áudio/alerta,
   respeitando a preferência; bip ao apertar e ao soltar o falar; botão
   **📻 Testar som walkie-talkie** no Perfil. Áudio que chega toca sozinho
   depois do bip (app aberto/segundo plano; se o navegador bloquear, aparece
