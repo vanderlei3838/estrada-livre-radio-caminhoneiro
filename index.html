@@ -92,7 +92,7 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <div class="logo">🚛</div>
 <div><h1>Estrada <span>Livre</span></h1><div class="sub">📻 Rádio Caminhoneiro • código aberto</div></div>
 <div class="spacer"></div>
-<span class="pill"><span class="dot" id="netDot"></span><span id="netTxt">online</span></span>
+<span class="pill"><span class="dot off" id="netDot"></span><span id="netTxt">conectando…</span></span>
 </div></header>
 
 <main>
@@ -100,7 +100,7 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <section class="view on" id="v-radio">
 <div class="card">
 <h2>📻 Canais da estrada</h2>
-<p class="mut">Escolhe a rodovia ou a região e fala com a turma. <b>Versão aberta de demonstração:</b> as mensagens ficam salvas neste celular. Pra conversar com caminhoneiros de verdade em tempo real, o projeto precisa de um servidor — o código já está pronto pra ligar um (veja a aba Perfil → Código aberto).</p>
+<p class="mut">Escolhe a rodovia ou a região e fala com a turma <b>ao vivo</b>: quem estiver no mesmo canal recebe na hora, em outro celular. <span id="onlineTxt">Conectando no servidor…</span></p>
 <div class="chan" id="chanBar"></div>
 <div id="msgs"></div>
 <div class="row" style="margin-top:10px">
@@ -242,7 +242,7 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <h2>💻 Código aberto</h2>
 <p class="mut">O Estrada Livre é <b>software livre</b>, licença <b>MIT</b>: qualquer um pode ver, usar, copiar e melhorar o código, de graça, pra sempre.</p>
 <p class="mut">Código-fonte: <a href="https://github.com/vanderlei3838/estrada-livre-radio-caminhoneiro" target="_blank" rel="noopener">github.com/vanderlei3838/estrada-livre-radio-caminhoneiro</a></p>
-<p class="mut"><b>Pra virar rádio de verdade entre vários caminhoneiros</b> falta ligar um servidor (tempo real). O projeto já está estruturado pra isso: basta plugar um backend WebSocket/WebRTC no lugar do armazenamento local — o passo a passo está no README do repositório. Quem quiser ajudar, é só chegar.</p>
+<p class="mut"><b>Servidor ligado ✅</b> As mensagens, áudios e alertas viajam em tempo real entre os celulares pelo Supabase Realtime (plano gratuito, sem cartão). Sendo honesto: <b>não tem histórico no servidor</b> — só recebe quem estiver online no canal na hora; o que você viu fica salvo no seu celular. Sem cadastro e sem senha: o apelido é livre, então confere quem tá falando. O código do servidor próprio (pra rodar independente) está na pasta <code>servidor/</code> do repositório.</p>
 <button class="btn" id="btnInstall" style="width:100%">📲 Instalar aplicativo</button>
 </div>
 </section>
@@ -273,7 +273,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
 });
 
 /* online/offline */
-function net(){const on=navigator.onLine;$("netDot").classList.toggle("off",!on);$("netTxt").textContent=on?"online":"offline — funciona mesmo assim"}
+function net(){if(!navigator.onLine){$("netDot").classList.add("off");$("netTxt").textContent="offline — sem rádio, resto funciona"}}
 addEventListener("online",net);addEventListener("offline",net);net();
 
 /* perfil */
@@ -316,11 +316,16 @@ function renderMsgs(){
  $("msgs").innerHTML=list.length?list.map(m=>`<div class="msg ${m.me?"me":""}"><span class="who">${esc(m.who)}</span><span class="when">${hora(m.ts)}</span><div class="body">${esc(m.body||"")}</div>${m.audio?`<audio controls src="${m.audio}"></audio>`:""}</div>`).join(""):`<p class="mut">Nenhuma mensagem neste canal ainda. Manda o primeiro QAP! 📻</p>`;
  $("msgs").scrollTop=$("msgs").scrollHeight;
 }
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+function saveMsgs(){try{store.set("msgs",msgs)}catch(e){for(const k in msgs)msgs[k]=msgs[k].filter(m=>!m.audio);try{store.set("msgs",msgs)}catch(e2){}}}
 function postMsg(body,audio){
+ if(audio&&audio.length>240000){toast("🎙️ Áudio longo demais pro rádio — fala em até 30 segundos");return}
+ const m={id:uid(),who:myName(),body:body,ts:Date.now(),me:true,audio:audio||null};
  if(!msgs[canal])msgs[canal]=[];
- msgs[canal].push({who:myName(),body:body,ts:Date.now(),me:true,audio:audio||null});
+ msgs[canal].push(m);
+ broadcast(canal,"msg",{id:m.id,who:m.who,body:m.body,ts:m.ts,audio:m.audio});
  if(msgs[canal].length>120)msgs[canal]=msgs[canal].slice(-120);
- try{store.set("msgs",msgs)}catch(e){msgs[canal]=msgs[canal].filter(m=>!m.audio);store.set("msgs",msgs);toast("Áudio grande demais pra salvar — ficou só nesta sessão")}
+ saveMsgs();
  renderMsgs();
 }
 $("sendTxt").onclick=()=>{const v=$("txtMsg").value.trim();if(!v)return;$("txtMsg").value="";postMsg(v);beep(980,.09)};
@@ -343,7 +348,7 @@ async function pttStart(e){
  e.preventDefault();if(rec)return;
  try{
   recStream=await navigator.mediaDevices.getUserMedia({audio:true});
-  chunks=[];rec=new MediaRecorder(recStream);
+  chunks=[];try{rec=new MediaRecorder(recStream,{audioBitsPerSecond:24000})}catch(e){rec=new MediaRecorder(recStream)}
   rec.ondataavailable=ev=>{if(ev.data.size)chunks.push(ev.data)};
   rec.onstop=()=>{
    const dur=Math.max(1,Math.round((Date.now()-recStart)/1000));
@@ -354,7 +359,7 @@ async function pttStart(e){
    recStream.getTracks().forEach(t=>t.stop());rec=null;
    ptt.classList.remove("rec");ptt.innerHTML="🎙️<br>SEGURA<br>E FALA";$("pttStatus").textContent="Pronto pra transmitir";
   };
-  rec.start();recStart=Date.now();beep(1200,.12);
+  rec.start();recStart=Date.now();beep(1200,.12);setTimeout(()=>{if(rec&&rec.state!=="inactive"){toast("🎙️ 30 segundos — enviando");rec.stop()}},30000);
   ptt.classList.add("rec");ptt.innerHTML="🔴<br>GRAVANDO…<br>SOLTA PRA ENVIAR";
   $("pttStatus").innerHTML='Transmitindo <span class="wave" style="display:inline-flex;vertical-align:middle">'+Array.from({length:9},(_,i)=>`<i style="height:${10+((i*7)%16)}px;animation-delay:${i*.07}s"></i>`).join("")+"</span>";
  }catch(err){
@@ -392,13 +397,14 @@ function renderAlerts(){
     <button class="btn small ghost" data-conf="${i}">✅ Ainda está lá</button>
     ${a.mine&&!a.done?`<button class="btn small ghost" data-done="${i}">Encerrar meu alerta</button>`:""}
    </div></div>`}).join(""):`<p class="mut">Nenhum alerta deste tipo. Estrada livre! 🛣️</p>`;
- document.querySelectorAll("[data-conf]").forEach(b=>b.onclick=()=>{alerts[+b.dataset.conf].conf++;store.set("alerts",alerts);renderAlerts();toast("Confirmado ✅")});
+ document.querySelectorAll("[data-conf]").forEach(b=>b.onclick=()=>{const a=alerts[+b.dataset.conf];a.conf++;store.set("alerts",alerts);renderAlerts();if(a.id)broadcast("geral","alerta-conf",{id:a.id});toast("Confirmado ✅")});
  document.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>{alerts[+b.dataset.done].done=true;store.set("alerts",alerts);renderAlerts();renderKpis()});
 }
 $("addAlert").onclick=()=>{
  const rod=$("alRod").value.trim();
  if(!rod){toast("Coloca a rodovia do alerta 🛣️");$("alRod").focus();return}
- alerts.unshift({tipo:$("alTipo").value,rod:rod,km:$("alKm").value.trim(),sent:$("alSent").value,det:$("alDet").value.trim(),who:myName(),ts:Date.now(),conf:1,mine:true,done:false});
+ const novo={id:uid(),tipo:$("alTipo").value,rod:rod,km:$("alKm").value.trim(),sent:$("alSent").value,det:$("alDet").value.trim(),who:myName(),ts:Date.now(),conf:1,mine:true,done:false};
+ alerts.unshift(novo);broadcast("geral","alerta",novo);
  store.set("alerts",alerts);$("alDet").value="";$("alKm").value="";
  renderAlerts();renderKpis();beep(1040,.12);toast("Alerta publicado 📣");
 };
@@ -445,7 +451,8 @@ const sosBtn=$("sosBtn");
 sosBtn.addEventListener("pointerdown",e=>{e.preventDefault();sosBtn.classList.add("holding");$("sosTxt").textContent="Segurando… não solta!";
  sosTimer=setTimeout(()=>{
   canal="socorro";renderChans();postMsg(sosText());renderMsgs();
-  alerts.unshift({tipo:"🚨 Acidente",rod:profile.rota||"SOS",km:"",sent:"Ambos os sentidos",det:"🆘 Pedido de ajuda de "+myName(),who:myName(),ts:Date.now(),conf:1,mine:true,done:false});
+  const sosA={id:uid(),tipo:"🚨 Acidente",rod:profile.rota||"SOS",km:"",sent:"Ambos os sentidos",det:"🆘 Pedido de ajuda de "+myName(),who:myName(),ts:Date.now(),conf:1,mine:true,done:false};
+  alerts.unshift(sosA);broadcast("geral","alerta",sosA);
   store.set("alerts",alerts);renderAlerts();renderKpis();
   if(navigator.vibrate)navigator.vibrate([200,100,200]);
   beep(1400,.3);$("sosTxt").textContent="🆘 SOS publicado no canal Socorro e nos Alertas. Agora compartilha no WhatsApp aqui embaixo.";
@@ -512,6 +519,90 @@ $("btnInstall").onclick=async()=>{
  else toast("No menu do navegador, toca em “Instalar aplicativo” ou “Adicionar à tela inicial” 📲");
 };
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+
+
+/* ===== servidor de tempo real (Supabase Realtime, plano gratuito) =====
+   Broadcast por canal: mensagem/áudio/alerta chega na hora em quem
+   estiver online no mesmo canal. Sem histórico no servidor. */
+const SB_URL="https://xywctcphvuytgbcrgrlb.supabase.co", SB_KEY="sb_publishable_V661I0EwzQBClYjP2W0hFw_ajPCGdop";
+let ws=null,wsRef=0,wsRetry=0,wsJoined={},presenceCount={};
+const myPresenceKey=uid();
+function setServer(on,txt){$("netDot").classList.toggle("off",!on);$("netTxt").textContent=txt}
+function topic(c){return "realtime:estrada-livre:"+c}
+function broadcast(c,event,payload){
+ if(!ws||ws.readyState!==1)return false;
+ wsRef++;
+ ws.send(JSON.stringify({topic:topic(c),event:"broadcast",payload:{type:"broadcast",event:event,payload:payload},ref:String(wsRef)}));
+ return true;
+}
+function connectServer(){
+ try{ws=new WebSocket(SB_URL.replace("https://","wss://")+"/realtime/v1/websocket?apikey="+SB_KEY+"&vsn=1.0.0")}
+ catch(e){setServer(false,"sem servidor");return}
+ ws.onopen=()=>{
+  wsRetry=0;wsJoined={};
+  CHANNELS.forEach(([c])=>{
+   wsRef++;
+   ws.send(JSON.stringify({topic:topic(c),event:"phx_join",
+    payload:{access_token:SB_KEY,config:{broadcast:{self:false,ack:false},presence:{key:myPresenceKey},private:false}},
+    ref:String(wsRef),join_ref:String(wsRef)}));
+  });
+  clearInterval(connectServer._hb);
+  connectServer._hb=setInterval(()=>{if(ws&&ws.readyState===1){wsRef++;ws.send(JSON.stringify({topic:"phoenix",event:"heartbeat",payload:{},ref:String(wsRef)}))}},25000);
+ };
+ ws.onmessage=ev=>{
+  let m;try{m=JSON.parse(ev.data)}catch(e){return}
+  const c=(m.topic||"").replace("realtime:estrada-livre:","");
+  if(m.event==="phx_reply"&&m.payload&&m.payload.status==="ok"){
+   if(!wsJoined[c]){wsJoined[c]=true;
+    wsRef++;ws.send(JSON.stringify({topic:topic(c),event:"presence",payload:{type:"presence",event:"track",payload:{apelido:myName(),canal:c}},ref:String(wsRef)}));
+    if(c===canal)setServer(true,"servidor ligado 📻");
+   }
+   return;
+  }
+  if(m.event==="presence_state"||m.event==="presence_diff"){
+   if(m.event==="presence_state")presenceCount[c]=Object.keys(m.payload||{}).length;
+   else{presenceCount[c]=Math.max(0,(presenceCount[c]||0)+Object.keys((m.payload||{}).joins||{}).length-Object.keys((m.payload||{}).leaves||{}).length)}
+   updateOnline();return;
+  }
+  if(m.event!=="broadcast"||!m.payload)return;
+  const evName=m.payload.event,p=m.payload.payload||{};
+  if(evName==="msg"){
+   if(!msgs[c])msgs[c]=[];
+   if(p.id&&msgs[c].some(x=>x.id===p.id))return;
+   msgs[c].push({id:p.id,who:String(p.who||"Caminhoneiro").slice(0,40),body:String(p.body||"").slice(0,500),ts:p.ts||Date.now(),me:false,audio:(typeof p.audio==="string"&&p.audio.startsWith("data:audio"))?p.audio:null});
+   if(msgs[c].length>120)msgs[c]=msgs[c].slice(-120);
+   saveMsgs();
+   if(c===canal){renderMsgs();beep(p.audio?1500:1100,.12)}
+   else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase());
+   if(c==="socorro"){beep(1400,.3);if(navigator.vibrate)navigator.vibrate([200,100,200]);toast("🆘 Pedido de ajuda no canal Socorro!")}
+  }
+  if(evName==="alerta"){
+   if(p.id&&alerts.some(x=>x.id===p.id))return;
+   alerts.unshift({id:p.id,tipo:String(p.tipo||"⚠️ Alerta").slice(0,40),rod:String(p.rod||"").slice(0,30),km:String(p.km||"").slice(0,60),sent:String(p.sent||"").slice(0,40),det:String(p.det||"").slice(0,200),who:String(p.who||"Caminhoneiro").slice(0,40),ts:p.ts||Date.now(),conf:1,mine:false,done:false});
+   store.set("alerts",alerts);renderAlerts();renderKpis();beep(1040,.15);
+   toast("⚠️ Alerta novo: "+(p.tipo||"")+" "+(p.rod||""));
+  }
+  if(evName==="alerta-conf"){
+   const a=alerts.find(x=>x.id===p.id);
+   if(a){a.conf++;store.set("alerts",alerts);renderAlerts()}
+  }
+ };
+ ws.onclose=()=>{
+  clearInterval(connectServer._hb);
+  setServer(false,"reconectando…");
+  wsRetry=Math.min(wsRetry+1,6);
+  setTimeout(connectServer,2000*wsRetry);
+ };
+ ws.onerror=()=>{try{ws.close()}catch(e){}};
+}
+function updateOnline(){
+ const n=presenceCount[canal];
+ const el=$("onlineTxt");if(!el)return;
+ el.textContent=(typeof n==="number")?("🟢 "+n+(n===1?" caminhoneiro online neste canal (você).":" caminhoneiros online neste canal.")):"Conectando no servidor…";
+}
+const _renderChans=renderChans;
+renderChans=function(){_renderChans();updateOnline()};
+connectServer();
 
 renderChans();renderMsgs();renderAlerts();renderPoints();renderChecks();renderKpis();updateSos();
 </script>
