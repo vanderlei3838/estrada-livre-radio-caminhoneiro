@@ -50,14 +50,19 @@ Arquivos: `index.html` (app inteiro), `manifest.webmanifest`, `sw.js` (offline) 
 
 Feito por **Vanderlei Apps** (Avaré/SP) para a turma da estrada. Boa viagem! 🛣️
 
-## 🔔 Alertas e som (v3)
+## 🔔 Alertas e som walkie-talkie (v9)
 
 - Botão **🔔 Ativar alertas** na aba Perfil, com preferência: **só SOS**,
   **SOS + alertas da estrada**, **SOS + alertas + mensagens do canal** ou
   **tudo** (inclui áudios).
-- Som próprio: **buzina de caminhão + beep de rádio** no alerta e **três
-  buzinas fortes + vibração** no SOS. Botões **🔊 Testar som do alerta** e
-  **🆘 Testar som do SOS** pra ouvir antes.
+- Som **walkie-talkie** de verdade (`assets/walkie-talkie.mp3`: chirp de
+  rádio + chiado curto + bip final) ao chegar mensagem/áudio/alerta,
+  respeitando a preferência; bip ao apertar e ao soltar o falar; botão
+  **📻 Testar som walkie-talkie** no Perfil. Áudio que chega toca sozinho
+  depois do bip (app aberto/segundo plano; se o navegador bloquear, aparece
+  botão grande ▶️ OUVIR ÁUDIO). SOS mantém três buzinas fortes + vibração.
+- Honesto: com o app **totalmente fechado**, a notificação do Android usa o
+  som padrão do celular — som customizado garantido só aberto/segundo plano.
 - Com o app aberto ou em segundo plano, o aviso chega pelo tempo real com
   som e notificação. A assinatura Web Push (VAPID) é criada no aparelho.
 - **Envio com o app totalmente fechado** precisa de dois passos no Supabase
