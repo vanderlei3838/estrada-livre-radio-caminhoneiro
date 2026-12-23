@@ -19,18 +19,18 @@ Funciona no celular, instala na tela inicial (PWA) e abre **sem internet** depoi
 - 😴 **Cronômetro de descanso** e 🧰 **checklist de saída**
 - 📴 **Offline** — PWA com service worker; os dados ficam no `localStorage` do celular
 
-## ⚠️ Sendo honesto: o que falta pra ser rádio de verdade
+## 📡 Servidor ligado — rádio de verdade entre celulares
 
-Esta versão é **local/demonstração**: as mensagens, alertas e pontos ficam salvos **neste celular** e ainda **não** chegam a outros caminhoneiros em tempo real.
+As mensagens, áudios push-to-talk e alertas viajam **em tempo real entre aparelhos** pelo **Supabase Realtime** (plano gratuito, sem cartão): broadcast por canal (`estrada-livre:geral`, `estrada-livre:br116`, `estrada-livre:sp255`…) + presença (quantos estão online no canal).
 
-Pra virar comunicação de verdade entre vários aparelhos, falta ligar um **servidor**. O projeto já está estruturado pra isso:
+Sendo honesto sobre os limites:
 
-1. Subir um backend de tempo real (ex.: Node.js + WebSocket, ou um serviço como Supabase/Firebase) com salas por canal (`geral`, `br116`, `sp255`…).
-2. No `index.html`, trocar as funções `postMsg()` e o carregamento de `msgs`/`alerts`/`points` (hoje em `localStorage`) por envio/recebimento via WebSocket.
-3. Áudio push-to-talk: enviar o blob do `MediaRecorder` pelo socket (ou WebRTC pra voz ao vivo) e tocar nos aparelhos do mesmo canal.
-4. Moderação e segurança: limite de envio, bloqueio de abuso e nunca expor localização sem o caminhoneiro apertar o SOS.
+- **Sem histórico no servidor**: só recebe quem estiver online no canal na hora. O que você viu fica salvo no seu celular (`localStorage`).
+- **Sem cadastro/senha**: o apelido é livre — qualquer um pode usar qualquer apelido. Confere quem tá falando.
+- **Áudio até 30 segundos** por transmissão (limite do broadcast).
+- Plano gratuito tem teto de conexões/mensagens; se a turma crescer muito, migra pra um servidor próprio — o código dele está em [`servidor/`](servidor/) (Node.js + WebSocket, MIT).
 
-Quem quiser ajudar a ligar o servidor, é só abrir uma *issue* ou *pull request*. 🤝
+Quem quiser ajudar, é só abrir uma *issue* ou *pull request*. 🤝
 
 ## Como rodar / contribuir
 
