@@ -1,4 +1,4 @@
-const CACHE = "estrada-livre-v5-apagar-grande";
+const CACHE = "estrada-livre-v6-anuncie-aqui";
 const ASSETS = ["./", "index.html", "manifest.webmanifest",
   "assets/icon-192.png", "assets/icon-512.png", "assets/icon-maskable-512.png",
   "assets/apple-touch-icon.png", "assets/favicon-32.png"];
@@ -34,12 +34,12 @@ self.addEventListener("push", e => {
     renotify: true,
     requireInteraction: tipo === "sos",
     vibrate: tipo === "sos" ? [500,150,500,150,800] : [350,120,350],
-    data: { url: d.url || "./?v=5" }
+    data: { url: d.url || "./?v=6" }
   }));
 });
 self.addEventListener("notificationclick", e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || "./?v=5";
+  const url = (e.notification.data && e.notification.data.url) || "./?v=6";
   e.waitUntil(clients.matchAll({ type: "window", includeUncontrolled: true }).then(list => {
     for (const c of list) if ("focus" in c) return c.focus();
     return clients.openWindow(url);
