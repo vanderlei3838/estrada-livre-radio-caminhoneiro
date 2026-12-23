@@ -211,6 +211,25 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 <p class="mut" style="margin-top:9px">Fica salvo só neste celular. Sem cadastro, sem senha.</p>
 </div>
 
+
+<div class="card" id="notifyCard">
+<h2>🔔 Alertas no celular</h2>
+<p class="mut">Ativa pra ser avisado mesmo com o aplicativo em segundo plano. Escolhe o que pode te acordar:</p>
+<div class="grid g2" id="notifyPrefs">
+<label class="field"><input type="radio" name="notifyPref" value="sos"> 🆘 Só SOS</label>
+<label class="field"><input type="radio" name="notifyPref" value="alertas"> ⚠️ SOS + alertas da estrada</label>
+<label class="field"><input type="radio" name="notifyPref" value="mensagens"> 📻 SOS + alertas + mensagens do canal</label>
+<label class="field"><input type="radio" name="notifyPref" value="tudo"> 🔊 Tudo (inclui áudios do rádio)</label>
+</div>
+<button class="btn" id="btnNotify" style="width:100%;margin-top:10px">🔔 Ativar alertas</button>
+<div class="row" style="margin-top:10px">
+<button class="btn teal" id="btnTestSound" style="flex:1">🔊 Testar som do alerta</button>
+<button class="btn red" id="btnTestSos" style="flex:1">🆘 Testar som do SOS</button>
+</div>
+<button class="btn ghost small" id="btnNotifyOff" style="margin-top:10px">🔕 Desativar neste celular</button>
+<p class="mut" id="notifyStatus" style="margin-top:10px">Alertas ainda não ativados neste celular.</p>
+</div>
+
 <div class="card">
 <h2>🛣️ Diário de viagem</h2>
 <div class="kpi">
@@ -572,14 +591,13 @@ function connectServer(){
    msgs[c].push({id:p.id,who:String(p.who||"Caminhoneiro").slice(0,40),body:String(p.body||"").slice(0,500),ts:p.ts||Date.now(),me:false,audio:(typeof p.audio==="string"&&p.audio.startsWith("data:audio"))?p.audio:null});
    if(msgs[c].length>120)msgs[c]=msgs[c].slice(-120);
    saveMsgs();
-   if(c===canal){renderMsgs();beep(p.audio?1500:1100,.12)}
-   else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase());
-   if(c==="socorro"){beep(1400,.3);if(navigator.vibrate)navigator.vibrate([200,100,200]);toast("🆘 Pedido de ajuda no canal Socorro!")}
+   if(c===canal){renderMsgs()}else toast("📻 "+(p.who||"Alguém")+" falou no canal "+c.toUpperCase()); notifyIncoming(c==="socorro"||String(p.body||"").startsWith("🆘")?"sos":(p.audio?"audio":"mensagem"),c==="socorro"?"🆘 Pedido de ajuda — Estrada Livre":"📻 "+(p.who||"Caminhoneiro")+" no canal "+c.toUpperCase(),String(p.body||"Nova mensagem no rádio").slice(0,180));
+   if(c==="socorro")toast("🆘 Pedido de ajuda no canal Socorro!")
   }
   if(evName==="alerta"){
    if(p.id&&alerts.some(x=>x.id===p.id))return;
    alerts.unshift({id:p.id,tipo:String(p.tipo||"⚠️ Alerta").slice(0,40),rod:String(p.rod||"").slice(0,30),km:String(p.km||"").slice(0,60),sent:String(p.sent||"").slice(0,40),det:String(p.det||"").slice(0,200),who:String(p.who||"Caminhoneiro").slice(0,40),ts:p.ts||Date.now(),conf:1,mine:false,done:false});
-   store.set("alerts",alerts);renderAlerts();renderKpis();beep(1040,.15);
+   store.set("alerts",alerts);renderAlerts();renderKpis();notifyIncoming(String(p.det||"").includes("🆘")?"sos":"alerta",String(p.det||"").includes("🆘")?"🆘 SOS — Estrada Livre":"⚠️ Alerta da estrada",(p.tipo||"Alerta")+" "+(p.rod||"")+" "+(p.km||"")+" — "+(p.det||""));
    toast("⚠️ Alerta novo: "+(p.tipo||"")+" "+(p.rod||""));
   }
   if(evName==="alerta-conf"){
@@ -602,6 +620,127 @@ function updateOnline(){
 }
 const _renderChans=renderChans;
 renderChans=function(){_renderChans();updateOnline()};
+
+/* ===== alertas / Web Push (v3) =====
+   Som local + notificação com app aberto/em segundo plano.
+   Assinatura Web Push (mesma chave VAPID pública do Vanderlei Mobilidade)
+   é guardada no celular e enviada à tabela estrada_push_subscriptions
+   quando ela existir no Supabase (SQL em servidor/push.sql). O envio com
+   app fechado é feito pela função servidor/estrada-push.ts publicada como
+   Edge Function "estrada-push"; sem ela, vale o aviso local/realtime. */
+const VAPID_PUBLIC="BHOJ8_AqMvF3CQg3iIgjwxICTm7tI2zXGxDUNWJ3lvo2SJYNzhi45X5tGtUsMtr1R3ACv7543OnXDm_cFISb0eU";
+let notifyPref=store.get("notifyPref","alertas");
+function prefAllows(tipo){
+ if(tipo==="sos")return true;
+ if(notifyPref==="sos")return false;
+ if(tipo==="alerta")return true;
+ if(notifyPref==="alertas")return false;
+ if(tipo==="mensagem")return true;
+ return notifyPref==="tudo"; /* audio */
+}
+function audioCtx(){const C=beep.c||(beep.c=new(window.AudioContext||window.webkitAudioContext)());if(C.state==="suspended")C.resume();return C}
+function radioBeep(t0){try{const C=audioCtx(),o=C.createOscillator(),g=C.createGain();o.type="sine";o.frequency.value=1320;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.22,t0+.015);g.gain.exponentialRampToValueAtTime(.001,t0+.16);o.connect(g).connect(C.destination);o.start(t0);o.stop(t0+.18)}catch(e){}}
+function truckHorn(t0,dur,vol){try{const C=audioCtx(),g=C.createGain(),f=C.createBiquadFilter();f.type="lowpass";f.frequency.value=1400;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol||.34,t0+.04);g.gain.setValueAtTime(vol||.34,t0+dur-.07);g.gain.linearRampToValueAtTime(0,t0+dur);f.connect(g).connect(C.destination);
+ [370,466].forEach(fr=>{const o=C.createOscillator();o.type="sawtooth";o.frequency.value=fr;o.connect(f);o.start(t0);o.stop(t0+dur+.02)});}catch(e){}}
+function playAlertSound(tipo){
+ try{const C=audioCtx(),t=C.currentTime+.02;
+ if(tipo==="sos"){radioBeep(t);truckHorn(t+.2,.55,.42);truckHorn(t+.9,.55,.42);truckHorn(t+1.6,.85,.46);radioBeep(t+2.55);
+  if(navigator.vibrate)navigator.vibrate([500,150,500,150,800]);}
+ else if(tipo==="alerta"){radioBeep(t);truckHorn(t+.2,.5,.36);radioBeep(t+.82);
+  if(navigator.vibrate)navigator.vibrate([350,120,350]);}
+ else{radioBeep(t);if(tipo==="audio")radioBeep(t+.22);
+  if(navigator.vibrate)navigator.vibrate(120);}
+ }catch(e){}
+}
+async function showLocalNotification(titulo,corpo,tipo){
+ if(!("Notification" in window)||Notification.permission!=="granted")return false;
+ const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
+  tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=3"}};
+ try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
+ catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
+}
+function notifyIncoming(tipo,titulo,corpo){
+ if(!prefAllows(tipo))return;
+ playAlertSound(tipo);
+ if(document.hidden||tipo==="sos"||tipo==="alerta")showLocalNotification(titulo,corpo,tipo);
+}
+function urlB64ToUint8(b64){const pad="=".repeat((4-b64.length%4)%4);const raw=atob((b64+pad).replace(/-/g,"+").replace(/_/g,"/"));const a=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)a[i]=raw.charCodeAt(i);return a}
+function setNotifyStatus(t){const el=$("notifyStatus");if(el)el.textContent=t}
+async function savePushOnServer(sub){
+ const j=sub.toJSON();
+ const row={endpoint:j.endpoint,p256dh:j.keys&&j.keys.p256dh,auth:j.keys&&j.keys.auth,
+  preferencia:notifyPref,apelido:myName(),canal:canal,updated_at:new Date().toISOString()};
+ store.set("pushSub",row);
+ try{
+  const r=await fetch(SB_URL+"/rest/v1/estrada_push_subscriptions?on_conflict=endpoint",{
+   method:"POST",headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+   body:JSON.stringify(row)});
+  return r.ok;
+ }catch(e){return false}
+}
+async function activateNotifications(){
+ if(!("Notification" in window)){setNotifyStatus("Este navegador não mostra notificações.");return}
+ const perm=await Notification.requestPermission();
+ if(perm!=="granted"){setNotifyStatus("Permissão negada. Libera em Ajustes do site → Notificações → Permitir.");return}
+ playAlertSound("alerta");
+ if(!("serviceWorker" in navigator)||!("PushManager" in window)){
+  setNotifyStatus("✅ Avisos locais ligados. Este aparelho não aceita Web Push (iPhone: instala na tela inicial e abre pelo ícone).");return}
+ try{
+  const reg=await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:urlB64ToUint8(VAPID_PUBLIC)});
+  const saved=await savePushOnServer(sub);
+  setNotifyStatus(saved
+   ?"✅ Alertas ativados e assinatura guardada no servidor. Preferência: "+notifyPref+"."
+   :"✅ Alertas ativados neste celular (som + notificação em segundo plano). A assinatura push ficou guardada aqui; o envio com app totalmente fechado liga quando a tabela/função push do servidor for publicada (código em servidor/push.sql).");
+  showLocalNotification("🔔 Estrada Livre","Alertas ativados! É assim que o aviso chega.","alerta");
+ }catch(e){setNotifyStatus("✅ Avisos locais ligados, mas a assinatura push falhou neste aparelho: "+e.message)}
+}
+document.querySelectorAll('input[name="notifyPref"]').forEach(r=>{
+ r.checked=r.value===notifyPref;
+ r.onchange=async()=>{notifyPref=r.value;store.set("notifyPref",notifyPref);beep(880,.08);
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+   if(sub)await savePushOnServer(sub);}catch(e){}
+  setNotifyStatus("Preferência salva: "+({sos:"só SOS",alertas:"SOS + alertas da estrada",mensagens:"SOS + alertas + mensagens do canal",tudo:"tudo, inclui áudios"})[notifyPref]+".");};
+});
+$("btnNotify").onclick=activateNotifications;
+$("btnTestSound").onclick=()=>{playAlertSound("alerta");toast("🔊 Buzina + beep de rádio — esse é o som do alerta");showLocalNotification("⚠️ Teste de alerta — Estrada Livre","Buzina de caminhão + beep de rádio. Ouviu aí?","alerta")};
+$("btnTestSos").onclick=()=>{playAlertSound("sos");toast("🆘 Som do SOS: três buzinas fortes");showLocalNotification("🆘 Teste de SOS — Estrada Livre","Três buzinas fortes + vibração. Esse é o som do SOS.","sos")};
+$("btnNotifyOff").onclick=async()=>{
+ try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();
+  if(sub)await sub.unsubscribe();}catch(e){}
+ store.set("pushSub",null);setNotifyStatus("🔕 Alertas push desativados neste celular. O som dentro do app continua conforme a preferência.");};
+/* estado inicial */
+(async()=>{try{
+ if("Notification" in window&&Notification.permission==="granted"&&"serviceWorker" in navigator){
+  const reg=await navigator.serviceWorker.ready;
+  const sub=("PushManager" in window)?await reg.pushManager.getSubscription():null;
+  setNotifyStatus(sub?"✅ Alertas ativados neste celular. Preferência: "+notifyPref+". Toca em Testar som pra ouvir."
+                     :"Avisos permitidos, mas assinatura push ainda não feita. Toca em 🔔 Ativar alertas.");
+ }else if("Notification" in window&&Notification.permission==="denied")
+  setNotifyStatus("Notificações bloqueadas no navegador. Libera em Ajustes do site → Notificações → Permitir.");
+}catch(e){}})();
+/* gatilho de push no servidor ao publicar (função estrada-push, se publicada) */
+const _broadcast=broadcast;
+broadcast=function(c,event,payload){
+ const ok=_broadcast(c,event,payload);
+ try{
+  let tipo=null,titulo="",corpo="";
+  if(event==="alerta"){tipo=String(payload.det||"").includes("🆘")?"sos":"alerta";
+   titulo=tipo==="sos"?"🆘 SOS — Estrada Livre":"⚠️ Alerta da estrada";
+   corpo=((payload.tipo||"")+" "+(payload.rod||"")+" "+(payload.km||"")+" — "+(payload.det||"")).slice(0,220);}
+  else if(event==="msg"){tipo=(c==="socorro"||String(payload.body||"").startsWith("🆘"))?"sos":(payload.audio?"audio":"mensagem");
+   titulo=tipo==="sos"?"🆘 Pedido de ajuda — Estrada Livre":"📻 "+(payload.who||"Caminhoneiro")+" no canal "+c.toUpperCase();
+   corpo=String(payload.body||"Nova mensagem no rádio").slice(0,220);}
+  if(tipo){const mine=store.get("pushSub",null);
+   fetch(SB_URL+"/functions/v1/estrada-push",{method:"POST",
+    headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({tipo,titulo,corpo,canal:c,exclude_endpoint:mine&&mine.endpoint})}).catch(()=>{});}
+ }catch(e){}
+ return ok;
+};
+
 connectServer();
 
 renderChans();renderMsgs();renderAlerts();renderPoints();renderChecks();renderKpis();updateSos();
