@@ -49,3 +49,20 @@ Arquivos: `index.html` (app inteiro), `manifest.webmanifest`, `sw.js` (offline) 
 [MIT](LICENSE) — pode usar, copiar, modificar e até vender, mantendo o aviso de copyright. De graça, pra sempre.
 
 Feito por **Vanderlei Apps** (Avaré/SP) para a turma da estrada. Boa viagem! 🛣️
+
+## 🔔 Alertas e som (v3)
+
+- Botão **🔔 Ativar alertas** na aba Perfil, com preferência: **só SOS**,
+  **SOS + alertas da estrada**, **SOS + alertas + mensagens do canal** ou
+  **tudo** (inclui áudios).
+- Som próprio: **buzina de caminhão + beep de rádio** no alerta e **três
+  buzinas fortes + vibração** no SOS. Botões **🔊 Testar som do alerta** e
+  **🆘 Testar som do SOS** pra ouvir antes.
+- Com o app aberto ou em segundo plano, o aviso chega pelo tempo real com
+  som e notificação. A assinatura Web Push (VAPID) é criada no aparelho.
+- **Envio com o app totalmente fechado** precisa de dois passos no Supabase
+  (grátis): rodar `servidor/push.sql` no SQL Editor e publicar
+  `servidor/estrada-push.ts` como Edge Function `estrada-push` com os
+  segredos VAPID. O app já chama essa função ao publicar alerta/SOS/mensagem
+  e já tenta guardar a assinatura na tabela; enquanto isso não é publicado,
+  vale o aviso local/em segundo plano — sem fingir que o push fechado existe.
