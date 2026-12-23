@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#0b1220">
 <meta name="description" content="Estrada Livre — Rádio Caminhoneiro. Comunicação aberta para caminhoneiros: canais por rodovia, push-to-talk, alertas da estrada, pontos de apoio e SOS. Código aberto MIT.">
 <title>Estrada Livre — Rádio Caminhoneiro</title>
-<link rel="manifest" href="manifest.webmanifest">
+<link rel="manifest" href="manifest.webmanifest?v=7">
 <link rel="icon" href="assets/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
 <style>
@@ -87,6 +87,11 @@ a{color:var(--amber);font-weight:700}
 .check{display:flex;gap:10px;align-items:center;background:#0d1730;border:1px solid var(--line);border-radius:13px;padding:12px;margin-bottom:8px;cursor:pointer}
 .check input{width:22px;height:22px;accent-color:var(--amber)}
 .timer{font-size:44px;font-weight:1000;text-align:center;color:var(--teal);font-variant-numeric:tabular-nums}
+#btnDownload{display:block;width:100%;border:0;border-radius:18px;padding:20px 16px;font-size:22px;font-weight:1000;cursor:pointer;background:linear-gradient(145deg,#35e07a,#12b76a);color:#04240f;box-shadow:0 14px 34px rgba(46,213,115,.35)}
+#btnDownload:active{transform:scale(.98)}
+#btnDownload.installed{background:linear-gradient(145deg,#25e6c8,#0fbfa5);color:#03251f}
+#installHelp{display:none;margin-top:12px;background:#0d1730;border:2px solid var(--amber);border-radius:16px;padding:14px;font-size:15px;line-height:1.55}
+#installHelp.show{display:block}
 code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radius:7px;color:#ffd36b}
 </style>
 </head>
@@ -99,6 +104,11 @@ code{background:#0d1730;border:1px solid var(--line);padding:2px 7px;border-radi
 </div></header>
 
 <main>
+<div class="card" id="downloadCard" style="border-color:#14532d">
+<button id="btnDownload">⬇️ Baixar o aplicativo</button>
+<p class="mut" style="margin:10px 2px 0;text-align:center">Grátis. Coloca o ícone do Estrada Livre na tela inicial do seu celular pra abrir igual aplicativo. Não é da Play Store.</p>
+<div id="installHelp" role="status"></div>
+</div>
 <!-- RÁDIO -->
 <section class="view on" id="v-radio">
 <div class="card">
@@ -583,14 +593,43 @@ $("restGo").onclick=()=>{
 };
 showRest();
 
-/* instalar + offline */
+/* baixar/instalar + offline */
 let installEvt=null;
+function appInstalled(){return matchMedia("(display-mode: standalone)").matches||navigator.standalone===true}
+function markInstalled(){
+ const b=$("btnDownload");if(b){b.textContent="✅ Aplicativo instalado";b.classList.add("installed")}
+ const i=$("btnInstall");if(i)i.textContent="✅ Aplicativo instalado";
+ const h=$("installHelp");if(h)h.classList.remove("show");
+}
+if(appInstalled())markInstalled();
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e});
-$("btnInstall").onclick=async()=>{
- if(installEvt){installEvt.prompt();await installEvt.userChoice;installEvt=null}
- else toast("No menu do navegador, toca em “Instalar aplicativo” ou “Adicionar à tela inicial” 📲");
-};
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+addEventListener("appinstalled",()=>{installEvt=null;markInstalled();toast("✅ Estrada Livre instalado na tela inicial!")});
+function showInstallHelp(){
+ const h=$("installHelp");if(!h)return;
+ const ua=navigator.userAgent||"";
+ let txt;
+ if(/iPhone|iPad|iPod/i.test(ua)){
+  txt="<b>Pra baixar no iPhone:</b><br>1️⃣ Toca no botão <b>Compartilhar</b> (quadrado com seta pra cima), embaixo da tela.<br>2️⃣ Toca em <b>“Adicionar à Tela de Início”</b>.<br>3️⃣ Toca em <b>Adicionar</b>. Pronto: o ícone aparece na tela inicial ✅";
+ }else{
+  txt="<b>Pra baixar agora:</b><br>1️⃣ Toca nos <b>três pontinhos ⋮</b> no canto de cima do navegador.<br>2️⃣ Toca em <b>“Instalar aplicativo”</b> (ou <b>“Adicionar à tela inicial”</b>).<br>3️⃣ Confirma em <b>Instalar</b>. Pronto: o ícone aparece na tela inicial ✅<br><br>Se você abriu pelo WhatsApp ou Facebook e não aparece essa opção, toca nos três pontinhos ⋮ e escolhe <b>“Abrir no Chrome”</b> primeiro, depois repete aqui.";
+ }
+ h.innerHTML=txt;h.classList.add("show");
+ h.scrollIntoView({behavior:"smooth",block:"center"});
+}
+async function baixarApp(){
+ if(appInstalled()){markInstalled();toast("✅ Aplicativo já instalado neste celular");return}
+ if(installEvt){
+  const ev=installEvt;installEvt=null;
+  try{ev.prompt();const r=await ev.userChoice;
+   if(r&&r.outcome==="accepted"){markInstalled();return}
+  }catch(e){}
+  showInstallHelp();return;
+ }
+ showInstallHelp();
+}
+$("btnDownload").onclick=baixarApp;
+$("btnInstall").onclick=baixarApp;
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js?v=7").catch(()=>{});
 
 
 /* ===== servidor de tempo real (Supabase Realtime, plano gratuito) =====
@@ -712,7 +751,7 @@ async function showLocalNotification(titulo,corpo,tipo){
  if(!("Notification" in window)||Notification.permission!=="granted")return false;
  const opts={body:corpo,icon:"assets/icon-512.png",badge:"assets/icon-192.png",
   tag:"estrada-"+tipo,renotify:true,requireInteraction:tipo==="sos",
-  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=6"}};
+  vibrate:tipo==="sos"?[500,150,500,150,800]:[350,120,350],data:{url:"./?v=7"}};
  try{const reg=await navigator.serviceWorker.ready;await reg.showNotification(titulo,opts);return true}
  catch(e){try{new Notification(titulo,opts);return true}catch(e2){return false}}
 }
